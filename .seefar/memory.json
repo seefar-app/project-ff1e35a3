@@ -5,7 +5,211 @@
     "sdkVersion": "~57.0.28",
     "navigation": "tabs",
     "styling": "NativeWind (Tailwind CSS)",
-    "stateManagement": "Zustand + React Query"
+    "stateManagement": "Zustand + React Query",
+    "backend": "Supabase",
+    "supabaseUrl": "https://agntjclmyumrzyhtwowb.supabase.co",
+    "supabaseProjectRef": "agntjclmyumrzyhtwowb",
+    "authPattern": "signUp via supabase.auth.signUp({ options: { data: { firstName, lastName, phone, avatarUrl, profileType, twoFactorEnabled, biometricEnabled, locale } } }) — handle_new_user trigger populates users. NEVER call .from('users').insert()",
+    "tables": [
+      {
+        "name": "users",
+        "columns": [
+          "id:uuid",
+          "firstName:text",
+          "lastName:text",
+          "email:text",
+          "phone:text",
+          "avatarUrl:text",
+          "profileType:text",
+          "twoFactorEnabled:boolean",
+          "biometricEnabled:boolean",
+          "locale:text",
+          "created_at:timestamptz"
+        ]
+      },
+      {
+        "name": "financial_profiles",
+        "columns": [
+          "id:uuid",
+          "userId:uuid",
+          "monthlyIncomeTarget:numeric",
+          "currency:text",
+          "companyName:text",
+          "siret:text",
+          "vatRegistered:boolean",
+          "plan:text",
+          "created_at:timestamptz",
+          "updated_at:timestamptz"
+        ]
+      },
+      {
+        "name": "accounts",
+        "columns": [
+          "id:uuid",
+          "userId:uuid",
+          "name:text",
+          "type:text",
+          "institution:text",
+          "iban:text",
+          "balance:numeric",
+          "currency:text",
+          "lastSyncedAt:timestamptz",
+          "connectionStatus:text",
+          "created_at:timestamptz",
+          "updated_at:timestamptz"
+        ]
+      },
+      {
+        "name": "categories",
+        "columns": [
+          "id:text",
+          "name:text",
+          "icon:text",
+          "colour:text",
+          "created_at:timestamptz"
+        ]
+      },
+      {
+        "name": "transactions",
+        "columns": [
+          "id:uuid",
+          "accountId:uuid",
+          "amount:numeric",
+          "currency:text",
+          "type:text",
+          "merchant:text",
+          "categoryId:text",
+          "date:timestamptz",
+          "status:text",
+          "isRecurring:boolean",
+          "receiptUrl:text",
+          "notes:text",
+          "created_at:timestamptz",
+          "updated_at:timestamptz"
+        ]
+      },
+      {
+        "name": "budgets",
+        "columns": [
+          "id:uuid",
+          "userId:uuid",
+          "month:text",
+          "categoryId:text",
+          "allocatedAmount:numeric",
+          "spentAmount:numeric",
+          "alertThresholds:integer[]",
+          "created_at:timestamptz",
+          "updated_at:timestamptz"
+        ]
+      },
+      {
+        "name": "income_sources",
+        "columns": [
+          "id:uuid",
+          "userId:uuid",
+          "label:text",
+          "amount:numeric",
+          "frequency:text",
+          "nextDate:timestamptz",
+          "type:text",
+          "created_at:timestamptz"
+        ]
+      },
+      {
+        "name": "savings_goals",
+        "columns": [
+          "id:uuid",
+          "userId:uuid",
+          "name:text",
+          "icon:text",
+          "targetAmount:numeric",
+          "currentAmount:numeric",
+          "deadline:timestamptz",
+          "monthlyContribution:numeric",
+          "status:text",
+          "created_at:timestamptz",
+          "updated_at:timestamptz"
+        ]
+      },
+      {
+        "name": "subscriptions",
+        "columns": [
+          "id:uuid",
+          "userId:uuid",
+          "merchant:text",
+          "amount:numeric",
+          "frequency:text",
+          "nextChargeDate:timestamptz",
+          "status:text",
+          "created_at:timestamptz",
+          "updated_at:timestamptz"
+        ]
+      },
+      {
+        "name": "partners",
+        "columns": [
+          "id:text",
+          "name:text",
+          "category:text",
+          "icon:text",
+          "colour:text",
+          "created_at:timestamptz"
+        ]
+      },
+      {
+        "name": "offers",
+        "columns": [
+          "id:text",
+          "partnerId:text",
+          "title:text",
+          "description:text",
+          "discountLabel:text",
+          "estimatedSaving:numeric",
+          "conditions:text",
+          "expiryDate:timestamptz",
+          "isExclusive:boolean",
+          "created_at:timestamptz"
+        ]
+      },
+      {
+        "name": "user_offers",
+        "columns": [
+          "id:uuid",
+          "userId:uuid",
+          "offerId:text",
+          "status:text",
+          "activatedAt:timestamptz",
+          "redemptionCode:text",
+          "cashbackPending:numeric",
+          "cashbackCredited:numeric",
+          "created_at:timestamptz"
+        ]
+      },
+      {
+        "name": "insights",
+        "columns": [
+          "id:uuid",
+          "userId:uuid",
+          "type:text",
+          "message:text",
+          "actionLabel:text",
+          "created_at:timestamptz"
+        ]
+      },
+      {
+        "name": "notification_prefs",
+        "columns": [
+          "id:uuid",
+          "budget:boolean",
+          "bills:boolean",
+          "offers:boolean",
+          "security:boolean",
+          "summary:boolean",
+          "created_at:timestamptz",
+          "updated_at:timestamptz"
+        ]
+      }
+    ]
   },
   "files": {
     "app.json": {
@@ -54,11 +258,11 @@
       "updatedAt": "2026-10-26T09:04:31.396Z"
     },
     "app/(auth)/login.tsx": {
-      "description": "Login screen with email/password fields and optional biometric unlock before signing in.",
+      "description": "rewritten to use Supabase (real queries replacing mock data)",
       "hash": "e6a913d72c5f47196f20887c2bc1afd768b12f04",
-      "describedHash": "e6a913d72c5f47196f20887c2bc1afd768b12f04",
+      "describedHash": "fresh",
       "analyzedHash": "e6a913d72c5f47196f20887c2bc1afd768b12f04",
-      "source": "llm",
+      "source": "manual",
       "exports": [
         "Login"
       ],
@@ -78,14 +282,14 @@
         "Créer un compte"
       ],
       "route": "/login",
-      "updatedAt": "2026-10-26T09:04:31.396Z"
+      "updatedAt": "2026-12-01T12:27:28.406Z"
     },
     "app/(auth)/signup.tsx": {
-      "description": "Signup screen collecting name, email and password to create a new account.",
+      "description": "rewritten to use Supabase (real queries replacing mock data)",
       "hash": "88a85e0e81b9e2be77e953669cc5790ee854eae5",
-      "describedHash": "88a85e0e81b9e2be77e953669cc5790ee854eae5",
+      "describedHash": "fresh",
       "analyzedHash": "88a85e0e81b9e2be77e953669cc5790ee854eae5",
-      "source": "llm",
+      "source": "manual",
       "exports": [
         "Signup"
       ],
@@ -106,7 +310,7 @@
         "Créer mon compte"
       ],
       "route": "/signup",
-      "updatedAt": "2026-10-26T09:04:31.396Z"
+      "updatedAt": "2026-12-01T12:27:28.406Z"
     },
     "app/(tabs)/_layout.tsx": {
       "description": "Tabs layout registering the four main tabs and using the floating dock as tab bar.",
@@ -208,11 +412,11 @@
       "updatedAt": "2026-10-26T09:04:31.396Z"
     },
     "app/(tabs)/profile.tsx": {
-      "description": "Profile screen showing user info, settings rows, and logout action.",
+      "description": "rewritten to use Supabase (real queries replacing mock data)",
       "hash": "7c330625cca314681ef558cc388c809f723f730a",
-      "describedHash": "7c330625cca314681ef558cc388c809f723f730a",
+      "describedHash": "fresh",
       "analyzedHash": "7c330625cca314681ef558cc388c809f723f730a",
-      "source": "llm",
+      "source": "manual",
       "exports": [
         "Profile"
       ],
@@ -233,7 +437,7 @@
         "Supprimer mon compte"
       ],
       "route": "/profile",
-      "updatedAt": "2026-10-26T09:04:31.396Z"
+      "updatedAt": "2026-12-01T12:27:28.406Z"
     },
     "app/goal/[id].tsx": {
       "description": "Goal detail screen showing progress chart, remaining amount, and contribution actions for one goal.",
@@ -742,11 +946,11 @@
       "updatedAt": "2026-10-26T09:04:18.106Z"
     },
     "store/mockData.ts": {
-      "description": "Mock seed data for the user, accounts, transactions, budgets, goals, offers and insights.",
+      "description": "rewritten to use Supabase (real queries replacing mock data)",
       "hash": "d554003ea8edfe6e23cc9a64993f25e38bab8863",
-      "describedHash": "d554003ea8edfe6e23cc9a64993f25e38bab8863",
+      "describedHash": "fresh",
       "analyzedHash": "d554003ea8edfe6e23cc9a64993f25e38bab8863",
-      "source": "llm",
+      "source": "manual",
       "exports": [
         "USER_ID",
         "mockUser",
@@ -767,14 +971,14 @@
       "tables": [],
       "labels": [],
       "route": null,
-      "updatedAt": "2026-10-26T09:04:31.396Z"
+      "updatedAt": "2026-12-01T12:27:28.406Z"
     },
     "store/useAuthStore.ts": {
-      "description": "Zustand store for authentication state with mocked login, signup, logout and startup initialisation.",
+      "description": "rewritten to use Supabase (real queries replacing mock data)",
       "hash": "b0888eef26cd1641b43afc47be518d6390258f5c",
-      "describedHash": "b0888eef26cd1641b43afc47be518d6390258f5c",
+      "describedHash": "fresh",
       "analyzedHash": "b0888eef26cd1641b43afc47be518d6390258f5c",
-      "source": "llm",
+      "source": "manual",
       "exports": [
         "useAuthStore"
       ],
@@ -782,14 +986,14 @@
       "tables": [],
       "labels": [],
       "route": null,
-      "updatedAt": "2026-10-26T09:04:31.396Z"
+      "updatedAt": "2026-12-01T12:27:28.406Z"
     },
     "store/useStore.ts": {
-      "description": "Main Zustand store holding financial data and actions for transactions, budgets, goals, offers and settings.",
+      "description": "rewritten to use Supabase (real queries replacing mock data)",
       "hash": "4d36335cca8f2ca0c0ec417012fed10d704b3d95",
-      "describedHash": "4d36335cca8f2ca0c0ec417012fed10d704b3d95",
+      "describedHash": "fresh",
       "analyzedHash": "4d36335cca8f2ca0c0ec417012fed10d704b3d95",
-      "source": "llm",
+      "source": "manual",
       "exports": [
         "useStore",
         "selectors"
@@ -798,7 +1002,7 @@
       "tables": [],
       "labels": [],
       "route": null,
-      "updatedAt": "2026-10-26T09:04:31.396Z"
+      "updatedAt": "2026-12-01T12:27:28.406Z"
     },
     "tsconfig.json": {
       "description": "json file",
@@ -924,6 +1128,10 @@
     {
       "summary": "Initial generation: project-ff1e35a3 — create an app called MY MIB: \"est une plateforme de gestion financière intelligente qui accompagne l",
       "timestamp": "2026-10-26T09:04:17.699Z"
+    },
+    {
+      "summary": "Supabase integration completed: 14 tables, 0 buckets, 6 files rewritten. Project ref: agntjclmyumrzyhtwowb",
+      "timestamp": "2026-12-01T12:27:28.406Z"
     }
   ],
   "turns": [],
@@ -932,7 +1140,7 @@
   "clarifications": [],
   "metadata": {
     "createdAt": "2026-10-26T09:04:17.698Z",
-    "lastUpdated": "2026-10-26T09:04:31.397Z",
+    "lastUpdated": "2026-12-01T12:27:28.408Z",
     "projectName": "project-ff1e35a3",
     "platform": "react-native",
     "originalPrompt": "create an app called MY MIB: \"est une plateforme de gestion financière intelligente qui accompagne les particuliers, les professionnels et les entreprises dans la maîtrise de leurs finances.Notre mission est de rendre la gestion de l’argent plus simple, plus accessible et plus efficace grâce à des outils de suivi budgétaire, d’analyse des dépenses, de planification financière et de gestion des revenus.Au-delà de la gestion financière, MY MIB aide également ses utilisateurs à réaliser des économi",

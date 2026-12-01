@@ -24,9 +24,17 @@
       "bundler": "metro",
       "output": "static"
     },
-    "plugins": ["expo-router", "expo-secure-store", "expo-local-authentication"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-local-authentication"
+    ],
     "experiments": {
       "typedRoutes": false
+    },
+    "extra": {
+      "supabaseUrl": "https://agntjclmyumrzyhtwowb.supabase.co",
+      "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFnbnRqY2xteXVtcnp5aHR3b3diIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMjMzMzgsImV4cCI6MjExMTY5OTMzOH0.YCswh5jsinCWvRt1mmt7PgQpGavbXr_WC2GnSWjTbNI"
     }
   }
 }

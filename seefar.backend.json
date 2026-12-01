@@ -1,0 +1,1856 @@
+{
+  "version": "1.1",
+  "generatedAt": "2026-12-01T12:24:49.415Z",
+  "schema": {
+    "sql": "-- Seefar / MY MIB finance schema (project-ff1e35a3)\n-- Idempotent DDL. Tables are ordered so every FK target exists before it is referenced.\n\n-- ============================================================\n-- users (profile row, 1:1 with auth.users)\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.users (\n  id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,\n  \"firstName\" text,\n  \"lastName\" text,\n  email text,\n  phone text,\n  \"avatarUrl\" text,\n  \"profileType\" text,\n  \"twoFactorEnabled\" boolean NOT NULL DEFAULT false,\n  \"biometricEnabled\" boolean NOT NULL DEFAULT false,\n  locale text,\n  created_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- financial_profiles\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.financial_profiles (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"userId\" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  \"monthlyIncomeTarget\" numeric,\n  currency text,\n  \"companyName\" text,\n  siret text,\n  \"vatRegistered\" boolean NOT NULL DEFAULT false,\n  plan text,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- accounts\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.accounts (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"userId\" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  name text,\n  type text,\n  institution text,\n  iban text,\n  balance numeric NOT NULL DEFAULT 0,\n  currency text,\n  \"lastSyncedAt\" timestamptz,\n  \"connectionStatus\" text,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- categories (reference data, text ids)\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.categories (\n  id text PRIMARY KEY,\n  name text,\n  icon text,\n  colour text,\n  created_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- transactions\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.transactions (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"accountId\" uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,\n  amount numeric NOT NULL DEFAULT 0,\n  currency text,\n  type text,\n  merchant text,\n  \"categoryId\" text REFERENCES public.categories(id) ON DELETE SET NULL,\n  date timestamptz,\n  status text,\n  \"isRecurring\" boolean NOT NULL DEFAULT false,\n  \"receiptUrl\" text,\n  notes text,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- budgets\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.budgets (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"userId\" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  month text,\n  \"categoryId\" text REFERENCES public.categories(id) ON DELETE CASCADE,\n  \"allocatedAmount\" numeric NOT NULL DEFAULT 0,\n  \"spentAmount\" numeric NOT NULL DEFAULT 0,\n  \"alertThresholds\" integer[],\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- income_sources\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.income_sources (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"userId\" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  label text,\n  amount numeric NOT NULL DEFAULT 0,\n  frequency text,\n  \"nextDate\" timestamptz,\n  type text,\n  created_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- savings_goals\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.savings_goals (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"userId\" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  name text,\n  icon text,\n  \"targetAmount\" numeric NOT NULL DEFAULT 0,\n  \"currentAmount\" numeric NOT NULL DEFAULT 0,\n  deadline timestamptz,\n  \"monthlyContribution\" numeric NOT NULL DEFAULT 0,\n  status text,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- subscriptions\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.subscriptions (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"userId\" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  merchant text,\n  amount numeric NOT NULL DEFAULT 0,\n  frequency text,\n  \"nextChargeDate\" timestamptz,\n  status text,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- partners (reference data, text ids)\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.partners (\n  id text PRIMARY KEY,\n  name text,\n  category text,\n  icon text,\n  colour text,\n  created_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- offers (reference data)\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.offers (\n  id text PRIMARY KEY,\n  \"partnerId\" text REFERENCES public.partners(id) ON DELETE CASCADE,\n  title text,\n  description text,\n  \"discountLabel\" text,\n  \"estimatedSaving\" numeric,\n  conditions text,\n  \"expiryDate\" timestamptz,\n  \"isExclusive\" boolean NOT NULL DEFAULT false,\n  created_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- user_offers (activated offers per user)\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.user_offers (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"userId\" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  \"offerId\" text NOT NULL REFERENCES public.offers(id) ON DELETE CASCADE,\n  status text,\n  \"activatedAt\" timestamptz,\n  \"redemptionCode\" text,\n  \"cashbackPending\" numeric NOT NULL DEFAULT 0,\n  \"cashbackCredited\" numeric NOT NULL DEFAULT 0,\n  created_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- insights\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.insights (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"userId\" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,\n  type text,\n  message text,\n  \"actionLabel\" text,\n  created_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- notification_prefs (one row per user, id = auth user id)\n-- ============================================================\nCREATE TABLE IF NOT EXISTS public.notification_prefs (\n  id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,\n  budget boolean NOT NULL DEFAULT true,\n  bills boolean NOT NULL DEFAULT true,\n  offers boolean NOT NULL DEFAULT true,\n  security boolean NOT NULL DEFAULT true,\n  summary boolean NOT NULL DEFAULT true,\n  created_at timestamptz NOT NULL DEFAULT now(),\n  updated_at timestamptz NOT NULL DEFAULT now()\n);\n\n-- ============================================================\n-- Indexes\n-- ============================================================\nCREATE INDEX IF NOT EXISTS idx_financial_profiles_user ON public.financial_profiles(\"userId\");\nCREATE INDEX IF NOT EXISTS idx_accounts_user ON public.accounts(\"userId\");\nCREATE INDEX IF NOT EXISTS idx_transactions_account ON public.transactions(\"accountId\");\nCREATE INDEX IF NOT EXISTS idx_transactions_category ON public.transactions(\"categoryId\");\nCREATE INDEX IF NOT EXISTS idx_transactions_date ON public.transactions(date);\nCREATE INDEX IF NOT EXISTS idx_budgets_user ON public.budgets(\"userId\");\nCREATE INDEX IF NOT EXISTS idx_budgets_category ON public.budgets(\"categoryId\");\nCREATE INDEX IF NOT EXISTS idx_income_sources_user ON public.income_sources(\"userId\");\nCREATE INDEX IF NOT EXISTS idx_savings_goals_user ON public.savings_goals(\"userId\");\nCREATE INDEX IF NOT EXISTS idx_subscriptions_user ON public.subscriptions(\"userId\");\nCREATE INDEX IF NOT EXISTS idx_offers_partner ON public.offers(\"partnerId\");\nCREATE INDEX IF NOT EXISTS idx_user_offers_user ON public.user_offers(\"userId\");\nCREATE INDEX IF NOT EXISTS idx_user_offers_offer ON public.user_offers(\"offerId\");\nCREATE INDEX IF NOT EXISTS idx_insights_user ON public.insights(\"userId\");\n\n-- ============================================================\n-- Row Level Security\n-- ============================================================\nALTER TABLE public.users ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.financial_profiles ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.accounts ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.budgets ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.income_sources ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.savings_goals ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.partners ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.offers ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.user_offers ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.insights ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.notification_prefs ENABLE ROW LEVEL SECURITY;\n\n-- users: SELECT + UPDATE only (row is created by trigger)\nDROP POLICY IF EXISTS users_select_own ON public.users;\nCREATE POLICY users_select_own ON public.users FOR SELECT TO authenticated USING (auth.uid()::text = \"id\"::text);\nDROP POLICY IF EXISTS users_update_own ON public.users;\nCREATE POLICY users_update_own ON public.users FOR UPDATE TO authenticated USING (auth.uid()::text = \"id\"::text) WITH CHECK (auth.uid()::text = \"id\"::text);\n\n-- user-owned tables (owner column = \"userId\")\nDROP POLICY IF EXISTS financial_profiles_owner ON public.financial_profiles;\nCREATE POLICY financial_profiles_owner ON public.financial_profiles FOR ALL TO authenticated USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS accounts_owner ON public.accounts;\nCREATE POLICY accounts_owner ON public.accounts FOR ALL TO authenticated USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS budgets_owner ON public.budgets;\nCREATE POLICY budgets_owner ON public.budgets FOR ALL TO authenticated USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS income_sources_owner ON public.income_sources;\nCREATE POLICY income_sources_owner ON public.income_sources FOR ALL TO authenticated USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS savings_goals_owner ON public.savings_goals;\nCREATE POLICY savings_goals_owner ON public.savings_goals FOR ALL TO authenticated USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS subscriptions_owner ON public.subscriptions;\nCREATE POLICY subscriptions_owner ON public.subscriptions FOR ALL TO authenticated USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS user_offers_owner ON public.user_offers;\nCREATE POLICY user_offers_owner ON public.user_offers FOR ALL TO authenticated USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS insights_owner ON public.insights;\nCREATE POLICY insights_owner ON public.insights FOR ALL TO authenticated USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\n\n-- transactions: ownership via accounts.userId\nDROP POLICY IF EXISTS transactions_owner ON public.transactions;\nCREATE POLICY transactions_owner ON public.transactions FOR ALL TO authenticated\n  USING (EXISTS (SELECT 1 FROM public.accounts a WHERE a.id = public.transactions.\"accountId\" AND a.\"userId\" = auth.uid()))\n  WITH CHECK (EXISTS (SELECT 1 FROM public.accounts a WHERE a.id = public.transactions.\"accountId\" AND a.\"userId\" = auth.uid()));\n\n-- notification_prefs: id is the auth user id\nDROP POLICY IF EXISTS notification_prefs_owner ON public.notification_prefs;\nCREATE POLICY notification_prefs_owner ON public.notification_prefs FOR ALL TO authenticated USING (auth.uid()::text = \"id\"::text) WITH CHECK (auth.uid()::text = \"id\"::text);\n\n-- reference data: readable by any authenticated user, written by service role only\nDROP POLICY IF EXISTS categories_read ON public.categories;\nCREATE POLICY categories_read ON public.categories FOR SELECT TO authenticated USING (true);\n\nDROP POLICY IF EXISTS partners_read ON public.partners;\nCREATE POLICY partners_read ON public.partners FOR SELECT TO authenticated USING (true);\n\nDROP POLICY IF EXISTS offers_read ON public.offers;\nCREATE POLICY offers_read ON public.offers FOR SELECT TO authenticated USING (true);\n\n-- ============================================================\n-- Auth trigger: create public.users row from signUp metadata\n-- ============================================================\nCREATE OR REPLACE FUNCTION public.handle_new_user()\nRETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$\nBEGIN\n  INSERT INTO public.users (id, email, \"firstName\", \"lastName\", phone, \"avatarUrl\", \"profileType\", \"twoFactorEnabled\", \"biometricEnabled\", locale, created_at)\n  VALUES (\n    NEW.id,\n    NEW.email,\n    NEW.raw_user_meta_data ->> 'firstName',\n    NEW.raw_user_meta_data ->> 'lastName',\n    NEW.raw_user_meta_data ->> 'phone',\n    NEW.raw_user_meta_data ->> 'avatarUrl',\n    COALESCE(NEW.raw_user_meta_data ->> 'profileType', 'personal'),\n    COALESCE((NEW.raw_user_meta_data ->> 'twoFactorEnabled')::boolean, false),\n    COALESCE((NEW.raw_user_meta_data ->> 'biometricEnabled')::boolean, false),\n    COALESCE(NEW.raw_user_meta_data ->> 'locale', 'fr-FR'),\n    now()\n  )\n  ON CONFLICT (id) DO NOTHING;\n  RETURN NEW;\nEND; $$;\n\nDROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;\nCREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();\n\n\n-- === Deterministic CRUD policies for user-owned tables (generated by SupabaseConfigAgent) ===\n-- Every table with a direct or transitive ownership path to auth.users gets INSERT/UPDATE/DELETE\n-- policies so client-side writes by the owner succeed while cross-user writes are blocked.\n-- Idempotent: safe to re-run.\nDROP POLICY IF EXISTS \"Users can insert own financial_profiles\" ON public.\"financial_profiles\";\nCREATE POLICY \"Users can insert own financial_profiles\" ON public.\"financial_profiles\" FOR INSERT WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can update own financial_profiles\" ON public.\"financial_profiles\";\nCREATE POLICY \"Users can update own financial_profiles\" ON public.\"financial_profiles\" FOR UPDATE USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can delete own financial_profiles\" ON public.\"financial_profiles\";\nCREATE POLICY \"Users can delete own financial_profiles\" ON public.\"financial_profiles\" FOR DELETE USING (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS \"Users can insert own accounts\" ON public.\"accounts\";\nCREATE POLICY \"Users can insert own accounts\" ON public.\"accounts\" FOR INSERT WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can update own accounts\" ON public.\"accounts\";\nCREATE POLICY \"Users can update own accounts\" ON public.\"accounts\" FOR UPDATE USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can delete own accounts\" ON public.\"accounts\";\nCREATE POLICY \"Users can delete own accounts\" ON public.\"accounts\" FOR DELETE USING (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS \"Users can insert own transactions\" ON public.\"transactions\";\nCREATE POLICY \"Users can insert own transactions\" ON public.\"transactions\" FOR INSERT WITH CHECK (\"accountId\" IN (SELECT \"id\" FROM public.\"accounts\" WHERE auth.uid() = \"userId\"));\nDROP POLICY IF EXISTS \"Users can update own transactions\" ON public.\"transactions\";\nCREATE POLICY \"Users can update own transactions\" ON public.\"transactions\" FOR UPDATE USING (\"accountId\" IN (SELECT \"id\" FROM public.\"accounts\" WHERE auth.uid() = \"userId\")) WITH CHECK (\"accountId\" IN (SELECT \"id\" FROM public.\"accounts\" WHERE auth.uid() = \"userId\"));\nDROP POLICY IF EXISTS \"Users can delete own transactions\" ON public.\"transactions\";\nCREATE POLICY \"Users can delete own transactions\" ON public.\"transactions\" FOR DELETE USING (\"accountId\" IN (SELECT \"id\" FROM public.\"accounts\" WHERE auth.uid() = \"userId\"));\n\nDROP POLICY IF EXISTS \"Users can insert own budgets\" ON public.\"budgets\";\nCREATE POLICY \"Users can insert own budgets\" ON public.\"budgets\" FOR INSERT WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can update own budgets\" ON public.\"budgets\";\nCREATE POLICY \"Users can update own budgets\" ON public.\"budgets\" FOR UPDATE USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can delete own budgets\" ON public.\"budgets\";\nCREATE POLICY \"Users can delete own budgets\" ON public.\"budgets\" FOR DELETE USING (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS \"Users can insert own income_sources\" ON public.\"income_sources\";\nCREATE POLICY \"Users can insert own income_sources\" ON public.\"income_sources\" FOR INSERT WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can update own income_sources\" ON public.\"income_sources\";\nCREATE POLICY \"Users can update own income_sources\" ON public.\"income_sources\" FOR UPDATE USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can delete own income_sources\" ON public.\"income_sources\";\nCREATE POLICY \"Users can delete own income_sources\" ON public.\"income_sources\" FOR DELETE USING (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS \"Users can insert own savings_goals\" ON public.\"savings_goals\";\nCREATE POLICY \"Users can insert own savings_goals\" ON public.\"savings_goals\" FOR INSERT WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can update own savings_goals\" ON public.\"savings_goals\";\nCREATE POLICY \"Users can update own savings_goals\" ON public.\"savings_goals\" FOR UPDATE USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can delete own savings_goals\" ON public.\"savings_goals\";\nCREATE POLICY \"Users can delete own savings_goals\" ON public.\"savings_goals\" FOR DELETE USING (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS \"Users can insert own subscriptions\" ON public.\"subscriptions\";\nCREATE POLICY \"Users can insert own subscriptions\" ON public.\"subscriptions\" FOR INSERT WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can update own subscriptions\" ON public.\"subscriptions\";\nCREATE POLICY \"Users can update own subscriptions\" ON public.\"subscriptions\" FOR UPDATE USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can delete own subscriptions\" ON public.\"subscriptions\";\nCREATE POLICY \"Users can delete own subscriptions\" ON public.\"subscriptions\" FOR DELETE USING (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS \"Users can insert own user_offers\" ON public.\"user_offers\";\nCREATE POLICY \"Users can insert own user_offers\" ON public.\"user_offers\" FOR INSERT WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can update own user_offers\" ON public.\"user_offers\";\nCREATE POLICY \"Users can update own user_offers\" ON public.\"user_offers\" FOR UPDATE USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can delete own user_offers\" ON public.\"user_offers\";\nCREATE POLICY \"Users can delete own user_offers\" ON public.\"user_offers\" FOR DELETE USING (auth.uid() = \"userId\");\n\nDROP POLICY IF EXISTS \"Users can insert own insights\" ON public.\"insights\";\nCREATE POLICY \"Users can insert own insights\" ON public.\"insights\" FOR INSERT WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can update own insights\" ON public.\"insights\";\nCREATE POLICY \"Users can update own insights\" ON public.\"insights\" FOR UPDATE USING (auth.uid() = \"userId\") WITH CHECK (auth.uid() = \"userId\");\nDROP POLICY IF EXISTS \"Users can delete own insights\" ON public.\"insights\";\nCREATE POLICY \"Users can delete own insights\" ON public.\"insights\" FOR DELETE USING (auth.uid() = \"userId\");\n",
+    "tables": [
+      {
+        "name": "users",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "firstName",
+            "type": "text"
+          },
+          {
+            "name": "lastName",
+            "type": "text"
+          },
+          {
+            "name": "email",
+            "type": "text"
+          },
+          {
+            "name": "phone",
+            "type": "text"
+          },
+          {
+            "name": "avatarUrl",
+            "type": "text"
+          },
+          {
+            "name": "profileType",
+            "type": "text"
+          },
+          {
+            "name": "twoFactorEnabled",
+            "type": "boolean"
+          },
+          {
+            "name": "biometricEnabled",
+            "type": "boolean"
+          },
+          {
+            "name": "locale",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "financial_profiles",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "userId",
+            "type": "uuid"
+          },
+          {
+            "name": "monthlyIncomeTarget",
+            "type": "numeric"
+          },
+          {
+            "name": "currency",
+            "type": "text"
+          },
+          {
+            "name": "companyName",
+            "type": "text"
+          },
+          {
+            "name": "siret",
+            "type": "text"
+          },
+          {
+            "name": "vatRegistered",
+            "type": "boolean"
+          },
+          {
+            "name": "plan",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "accounts",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "userId",
+            "type": "uuid"
+          },
+          {
+            "name": "name",
+            "type": "text"
+          },
+          {
+            "name": "type",
+            "type": "text"
+          },
+          {
+            "name": "institution",
+            "type": "text"
+          },
+          {
+            "name": "iban",
+            "type": "text"
+          },
+          {
+            "name": "balance",
+            "type": "numeric"
+          },
+          {
+            "name": "currency",
+            "type": "text"
+          },
+          {
+            "name": "lastSyncedAt",
+            "type": "timestamptz"
+          },
+          {
+            "name": "connectionStatus",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "categories",
+        "columns": [
+          {
+            "name": "id",
+            "type": "text"
+          },
+          {
+            "name": "name",
+            "type": "text"
+          },
+          {
+            "name": "icon",
+            "type": "text"
+          },
+          {
+            "name": "colour",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "transactions",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "accountId",
+            "type": "uuid"
+          },
+          {
+            "name": "amount",
+            "type": "numeric"
+          },
+          {
+            "name": "currency",
+            "type": "text"
+          },
+          {
+            "name": "type",
+            "type": "text"
+          },
+          {
+            "name": "merchant",
+            "type": "text"
+          },
+          {
+            "name": "categoryId",
+            "type": "text"
+          },
+          {
+            "name": "date",
+            "type": "timestamptz"
+          },
+          {
+            "name": "status",
+            "type": "text"
+          },
+          {
+            "name": "isRecurring",
+            "type": "boolean"
+          },
+          {
+            "name": "receiptUrl",
+            "type": "text"
+          },
+          {
+            "name": "notes",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "budgets",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "userId",
+            "type": "uuid"
+          },
+          {
+            "name": "month",
+            "type": "text"
+          },
+          {
+            "name": "categoryId",
+            "type": "text"
+          },
+          {
+            "name": "allocatedAmount",
+            "type": "numeric"
+          },
+          {
+            "name": "spentAmount",
+            "type": "numeric"
+          },
+          {
+            "name": "alertThresholds",
+            "type": "integer[]"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "income_sources",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "userId",
+            "type": "uuid"
+          },
+          {
+            "name": "label",
+            "type": "text"
+          },
+          {
+            "name": "amount",
+            "type": "numeric"
+          },
+          {
+            "name": "frequency",
+            "type": "text"
+          },
+          {
+            "name": "nextDate",
+            "type": "timestamptz"
+          },
+          {
+            "name": "type",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "savings_goals",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "userId",
+            "type": "uuid"
+          },
+          {
+            "name": "name",
+            "type": "text"
+          },
+          {
+            "name": "icon",
+            "type": "text"
+          },
+          {
+            "name": "targetAmount",
+            "type": "numeric"
+          },
+          {
+            "name": "currentAmount",
+            "type": "numeric"
+          },
+          {
+            "name": "deadline",
+            "type": "timestamptz"
+          },
+          {
+            "name": "monthlyContribution",
+            "type": "numeric"
+          },
+          {
+            "name": "status",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "subscriptions",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "userId",
+            "type": "uuid"
+          },
+          {
+            "name": "merchant",
+            "type": "text"
+          },
+          {
+            "name": "amount",
+            "type": "numeric"
+          },
+          {
+            "name": "frequency",
+            "type": "text"
+          },
+          {
+            "name": "nextChargeDate",
+            "type": "timestamptz"
+          },
+          {
+            "name": "status",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "partners",
+        "columns": [
+          {
+            "name": "id",
+            "type": "text"
+          },
+          {
+            "name": "name",
+            "type": "text"
+          },
+          {
+            "name": "category",
+            "type": "text"
+          },
+          {
+            "name": "icon",
+            "type": "text"
+          },
+          {
+            "name": "colour",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "offers",
+        "columns": [
+          {
+            "name": "id",
+            "type": "text"
+          },
+          {
+            "name": "partnerId",
+            "type": "text"
+          },
+          {
+            "name": "title",
+            "type": "text"
+          },
+          {
+            "name": "description",
+            "type": "text"
+          },
+          {
+            "name": "discountLabel",
+            "type": "text"
+          },
+          {
+            "name": "estimatedSaving",
+            "type": "numeric"
+          },
+          {
+            "name": "conditions",
+            "type": "text"
+          },
+          {
+            "name": "expiryDate",
+            "type": "timestamptz"
+          },
+          {
+            "name": "isExclusive",
+            "type": "boolean"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "user_offers",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "userId",
+            "type": "uuid"
+          },
+          {
+            "name": "offerId",
+            "type": "text"
+          },
+          {
+            "name": "status",
+            "type": "text"
+          },
+          {
+            "name": "activatedAt",
+            "type": "timestamptz"
+          },
+          {
+            "name": "redemptionCode",
+            "type": "text"
+          },
+          {
+            "name": "cashbackPending",
+            "type": "numeric"
+          },
+          {
+            "name": "cashbackCredited",
+            "type": "numeric"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "insights",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "userId",
+            "type": "uuid"
+          },
+          {
+            "name": "type",
+            "type": "text"
+          },
+          {
+            "name": "message",
+            "type": "text"
+          },
+          {
+            "name": "actionLabel",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          }
+        ]
+      },
+      {
+        "name": "notification_prefs",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid"
+          },
+          {
+            "name": "budget",
+            "type": "boolean"
+          },
+          {
+            "name": "bills",
+            "type": "boolean"
+          },
+          {
+            "name": "offers",
+            "type": "boolean"
+          },
+          {
+            "name": "security",
+            "type": "boolean"
+          },
+          {
+            "name": "summary",
+            "type": "boolean"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz"
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz"
+          }
+        ]
+      }
+    ]
+  },
+  "auth": {
+    "external_email_enabled": true,
+    "mailer_autoconfirm": true
+  },
+  "storage": {
+    "buckets": []
+  },
+  "supabase": {
+    "projectRef": "agntjclmyumrzyhtwowb",
+    "projectUrl": "https://agntjclmyumrzyhtwowb.supabase.co",
+    "anonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFnbnRqY2xteXVtcnp5aHR3b3diIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMjMzMzgsImV4cCI6MjExMTY5OTMzOH0.YCswh5jsinCWvRt1mmt7PgQpGavbXr_WC2GnSWjTbNI",
+    "status": "ready"
+  },
+  "consumers": {
+    "mobile": {
+      "projectId": null,
+      "projectName": null,
+      "projectPath": "/Users/khalilhaif/Desktop/dzairBuilder/generated-projects/project-ff1e35a3",
+      "lastGeneratedAt": "2026-12-01T12:24:49.415Z",
+      "contractHash": "4f6642fa089d67736d95be642a894c216eb22e363fa6ec57e53b3dafa1f94163"
+    },
+    "adminPanel": {
+      "projectId": null,
+      "projectName": null,
+      "projectPath": null,
+      "lastGeneratedAt": null,
+      "contractHash": null
+    }
+  },
+  "admin": {
+    "resources": [
+      {
+        "table": "users",
+        "label": "Users",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "firstName",
+            "type": "text",
+            "label": "FirstName",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "lastName",
+            "type": "text",
+            "label": "LastName",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "email",
+            "type": "text",
+            "label": "Email",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "phone",
+            "type": "text",
+            "label": "Phone",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "avatarUrl",
+            "type": "text",
+            "label": "AvatarUrl",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "profileType",
+            "type": "text",
+            "label": "ProfileType",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "twoFactorEnabled",
+            "type": "boolean",
+            "label": "TwoFactorEnabled",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "biometricEnabled",
+            "type": "boolean",
+            "label": "BiometricEnabled",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "locale",
+            "type": "text",
+            "label": "Locale",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "financial_profiles",
+        "label": "Financial Profiles",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "uuid",
+            "label": "UserId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "monthlyIncomeTarget",
+            "type": "numeric",
+            "label": "MonthlyIncomeTarget",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "currency",
+            "type": "text",
+            "label": "Currency",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "companyName",
+            "type": "text",
+            "label": "CompanyName",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "siret",
+            "type": "text",
+            "label": "Siret",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "vatRegistered",
+            "type": "boolean",
+            "label": "VatRegistered",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "plan",
+            "type": "text",
+            "label": "Plan",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "label": "Updated At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "accounts",
+        "label": "Accounts",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "uuid",
+            "label": "UserId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "name",
+            "type": "text",
+            "label": "Name",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "type",
+            "type": "text",
+            "label": "Type",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "institution",
+            "type": "text",
+            "label": "Institution",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "iban",
+            "type": "text",
+            "label": "Iban",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "balance",
+            "type": "numeric",
+            "label": "Balance",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "currency",
+            "type": "text",
+            "label": "Currency",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "lastSyncedAt",
+            "type": "timestamptz",
+            "label": "LastSyncedAt",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "connectionStatus",
+            "type": "text",
+            "label": "ConnectionStatus",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "label": "Updated At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "categories",
+        "label": "Categories",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "text",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "name",
+            "type": "text",
+            "label": "Name",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "icon",
+            "type": "text",
+            "label": "Icon",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "colour",
+            "type": "text",
+            "label": "Colour",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "transactions",
+        "label": "Transactions",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "accountId",
+            "type": "uuid",
+            "label": "AccountId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "amount",
+            "type": "numeric",
+            "label": "Amount",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "currency",
+            "type": "text",
+            "label": "Currency",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "type",
+            "type": "text",
+            "label": "Type",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "merchant",
+            "type": "text",
+            "label": "Merchant",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "categoryId",
+            "type": "text",
+            "label": "CategoryId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "date",
+            "type": "timestamptz",
+            "label": "Date",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "text",
+            "label": "Status",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "isRecurring",
+            "type": "boolean",
+            "label": "IsRecurring",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "receiptUrl",
+            "type": "text",
+            "label": "ReceiptUrl",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "label": "Notes",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "label": "Updated At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "budgets",
+        "label": "Budgets",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "uuid",
+            "label": "UserId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "month",
+            "type": "text",
+            "label": "Month",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "categoryId",
+            "type": "text",
+            "label": "CategoryId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "allocatedAmount",
+            "type": "numeric",
+            "label": "AllocatedAmount",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "spentAmount",
+            "type": "numeric",
+            "label": "SpentAmount",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "alertThresholds",
+            "type": "integer[]",
+            "label": "AlertThresholds",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "label": "Updated At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "income_sources",
+        "label": "Income Sources",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "uuid",
+            "label": "UserId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "label",
+            "type": "text",
+            "label": "Label",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "amount",
+            "type": "numeric",
+            "label": "Amount",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "frequency",
+            "type": "text",
+            "label": "Frequency",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "nextDate",
+            "type": "timestamptz",
+            "label": "NextDate",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "type",
+            "type": "text",
+            "label": "Type",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "savings_goals",
+        "label": "Savings Goals",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "uuid",
+            "label": "UserId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "name",
+            "type": "text",
+            "label": "Name",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "icon",
+            "type": "text",
+            "label": "Icon",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "targetAmount",
+            "type": "numeric",
+            "label": "TargetAmount",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "currentAmount",
+            "type": "numeric",
+            "label": "CurrentAmount",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "deadline",
+            "type": "timestamptz",
+            "label": "Deadline",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "monthlyContribution",
+            "type": "numeric",
+            "label": "MonthlyContribution",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "text",
+            "label": "Status",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "label": "Updated At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "subscriptions",
+        "label": "Subscriptions",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "uuid",
+            "label": "UserId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "merchant",
+            "type": "text",
+            "label": "Merchant",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "amount",
+            "type": "numeric",
+            "label": "Amount",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "frequency",
+            "type": "text",
+            "label": "Frequency",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "nextChargeDate",
+            "type": "timestamptz",
+            "label": "NextChargeDate",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "text",
+            "label": "Status",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "label": "Updated At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "partners",
+        "label": "Partners",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "text",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "name",
+            "type": "text",
+            "label": "Name",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "category",
+            "type": "text",
+            "label": "Category",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "icon",
+            "type": "text",
+            "label": "Icon",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "colour",
+            "type": "text",
+            "label": "Colour",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "offers",
+        "label": "Offers",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "text",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "partnerId",
+            "type": "text",
+            "label": "PartnerId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "title",
+            "type": "text",
+            "label": "Title",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "description",
+            "type": "text",
+            "label": "Description",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "discountLabel",
+            "type": "text",
+            "label": "DiscountLabel",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "estimatedSaving",
+            "type": "numeric",
+            "label": "EstimatedSaving",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "conditions",
+            "type": "text",
+            "label": "Conditions",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "expiryDate",
+            "type": "timestamptz",
+            "label": "ExpiryDate",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "isExclusive",
+            "type": "boolean",
+            "label": "IsExclusive",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "user_offers",
+        "label": "User Offers",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "uuid",
+            "label": "UserId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "offerId",
+            "type": "text",
+            "label": "OfferId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "text",
+            "label": "Status",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "activatedAt",
+            "type": "timestamptz",
+            "label": "ActivatedAt",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "redemptionCode",
+            "type": "text",
+            "label": "RedemptionCode",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "cashbackPending",
+            "type": "numeric",
+            "label": "CashbackPending",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "cashbackCredited",
+            "type": "numeric",
+            "label": "CashbackCredited",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "insights",
+        "label": "Insights",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "userId",
+            "type": "uuid",
+            "label": "UserId",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "type",
+            "type": "text",
+            "label": "Type",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "message",
+            "type": "text",
+            "label": "Message",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "actionLabel",
+            "type": "text",
+            "label": "ActionLabel",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "table": "notification_prefs",
+        "label": "Notification Prefs",
+        "enabled": true,
+        "operations": [
+          "list",
+          "view",
+          "create",
+          "edit",
+          "delete"
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "label": "Id",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "budget",
+            "type": "boolean",
+            "label": "Budget",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "bills",
+            "type": "boolean",
+            "label": "Bills",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "offers",
+            "type": "boolean",
+            "label": "Offers",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "security",
+            "type": "boolean",
+            "label": "Security",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "summary",
+            "type": "boolean",
+            "label": "Summary",
+            "visible": true,
+            "editable": true,
+            "required": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "label": "Created At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "label": "Updated At",
+            "visible": true,
+            "editable": false,
+            "required": false
+          }
+        ]
+      }
+    ],
+    "sync": {
+      "status": "unknown",
+      "pendingActions": [],
+      "lastCheckedAt": null
+    },
+    "pendingResources": []
+  },
+  "sync": {
+    "status": "unknown",
+    "pendingActions": [],
+    "lastCheckedAt": null
+  },
+  "contractHash": "4f6642fa089d67736d95be642a894c216eb22e363fa6ec57e53b3dafa1f94163"
+}

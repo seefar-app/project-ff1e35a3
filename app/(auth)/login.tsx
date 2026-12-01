@@ -18,26 +18,60 @@ export default function Login() {
   const isSubmitting = useAuthStore((s) => s.isSubmitting);
   const authError = useAuthStore((s) => s.authError);
   const clearError = useAuthStore((s) => s.clearError);
-  const [email, setEmail] = useState('camille.laurent@acme-sarl.fr');
-  const [password, setPassword] = useState('motdepasse');
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [biometricBusy, setBiometricBusy] = useState(false);
+
+  const errorMessage = localError ?? authError;
 
   const submit = async () => {
-    const ok = await login(email, password);
+    if (isSubmitting) return;
+
+    clearError();
+    setLocalError(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setLocalError('Please enter your email and password.');
+      return;
+    }
+
+    const ok = await login(trimmedEmail, password);
     if (ok) router.replace('/(tabs)');
   };
 
   const biometric = async () => {
+    if (isSubmitting || biometricBusy) return;
+
+    clearError();
+    setLocalError(null);
+    setBiometricBusy(true);
+
     try {
       const hasHw = await LocalAuthentication.hasHardwareAsync();
       const enrolled = await LocalAuthentication.isEnrolledAsync();
       if (!hasHw || !enrolled) {
-        await submit();
+        setLocalError('Biometric sign-in is not available on this device. Please use your email and password.');
         return;
       }
-      const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'Déverrouiller MY MIB', cancelLabel: 'Annuler' });
-      if (res.success) await submit();
-    } catch {
+
+      const res = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Déverrouiller MY MIB',
+        cancelLabel: 'Annuler',
+      });
+
+      if (!res.success) {
+        setLocalError('Biometric authentication was cancelled or failed. Please try again.');
+        return;
+      }
+
       await submit();
+    } catch {
+      setLocalError('Biometric sign-in could not be completed. Please use your email and password.');
+    } finally {
+      setBiometricBusy(false);
     }
   };
 
@@ -53,17 +87,42 @@ export default function Login() {
         </FadeInView>
 
         <FadeInView delay={120} style={{ gap: 16, marginTop: 32 }}>
-          {authError ? (
+          <Input
+            label="Adresse e-mail"
+            icon="mail-outline"
+            value={email}
+            onChangeText={(t) => {
+              clearError();
+              setLocalError(null);
+              setEmail(t);
+            }}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            placeholder="vous@exemple.fr"
+          />
+          <Input
+            label="Mot de passe"
+            icon="lock-closed-outline"
+            value={password}
+            onChangeText={(t) => {
+              clearError();
+              setLocalError(null);
+              setPassword(t);
+            }}
+            secure
+            placeholder="Votre mot de passe"
+          />
+          <Text style={{ alignSelf: 'flex-end', color: theme.primary, fontSize: 13, fontWeight: '600' }}>Mot de passe oublié ?</Text>
+
+          {errorMessage ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 20, backgroundColor: theme.tintRed }}>
               <Ionicons name="alert-circle" size={20} color={theme.danger} />
-              <Text style={{ flex: 1, color: theme.danger, fontSize: 13, fontWeight: '500' }}>{authError}</Text>
+              <Text style={{ flex: 1, color: theme.danger, fontSize: 13, fontWeight: '500' }}>{errorMessage}</Text>
             </View>
           ) : null}
-          <Input label="Adresse e-mail" icon="mail-outline" value={email} onChangeText={(t) => { clearError(); setEmail(t); }} autoCapitalize="none" keyboardType="email-address" placeholder="vous@exemple.fr" />
-          <Input label="Mot de passe" icon="lock-closed-outline" value={password} onChangeText={(t) => { clearError(); setPassword(t); }} secure placeholder="Votre mot de passe" />
-          <Text style={{ alignSelf: 'flex-end', color: theme.primary, fontSize: 13, fontWeight: '600' }}>Mot de passe oublié ?</Text>
-          <Button title="Se connecter" onPress={submit} loading={isSubmitting} />
-          <Button title="Face ID / empreinte" variant="tinted" icon="finger-print" onPress={biometric} disabled={isSubmitting} />
+
+          <Button title="Se connecter" onPress={submit} loading={isSubmitting} disabled={biometricBusy} />
+          <Button title="Face ID / empreinte" variant="tinted" icon="finger-print" onPress={biometric} disabled={isSubmitting || biometricBusy} />
         </FadeInView>
 
         <View style={{ flex: 1 }} />
